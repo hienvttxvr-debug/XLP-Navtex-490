@@ -1,0 +1,1871 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tạo bản tin phát Navtex &amp; Quản lý kho số VE, VA, VL, VB, VD</title>
+  <meta name="theme-color" content="#1d4ed8" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="512x512" href="logo.png" />
+  <link rel="apple-touch-icon" href="logo.png" />
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #dce3ec;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --primary-soft: #eff6ff;
+      --warn-bg: #fffbeb;
+      --warn-border: #f59e0b;
+      --warn-text: #92400e;
+      --err-bg: #fee2e2;
+      --err-border: #f87171;
+      --err-text: #991b1b;
+      --ok-bg: #dcfce7;
+      --ok-border: #86efac;
+      --ok-text: #166534;
+      --radius: 12px;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      background: linear-gradient(135deg, #e0f2fe 0%, #f0fdf4 48%, #eef2ff 100%);
+      background-attachment: fixed;
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 18px 16px 48px;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #ffffff 0%, #e0f2fe 100%);
+      border: 1px solid #bae6fd;
+      border-top: 4px solid #dc2626;
+      border-radius: var(--radius);
+      padding: 16px 22px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .header h1 {
+      margin: 0;
+      width: 100%;
+      text-align: center;
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: #dc2626;
+      letter-spacing: -0.01em;
+    }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { background: var(--surface-2); border-color: #cbd5e1; }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+    .btn-ok { background: #15803d; color: #fff; border-color: #15803d; }
+    .btn-ok:hover { background: #166534; }
+    .btn-warn { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
+    .btn-warn:hover { background: #fef3c7; }
+    .btn-err { background: var(--err-bg); color: var(--err-text); border-color: var(--err-border); }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+
+    .btn-toggle {
+      background: var(--surface);
+      color: #334155;
+      border: 1px solid #cbd5e1;
+    }
+    .btn-toggle.active {
+      background: #1e40af;
+      color: #fff;
+      border-color: #1e40af;
+      box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.2);
+    }
+
+    .grid-main {
+      display: grid;
+      grid-template-columns: 0.9fr 1.2fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .grid-main { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .card-head {
+      padding: 12px 16px;
+      background: linear-gradient(90deg, #f8fafc 0%, #eff6ff 100%);
+      border-bottom: 1px solid var(--border);
+      border-left: 4px solid #2563eb;
+      font-weight: 700;
+      font-size: 0.94rem;
+      color: #0f172a;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .head-cyan { background: linear-gradient(90deg, #ecfeff 0%, #f8fafc 100%); border-left-color: #06b6d4; }
+    .head-indigo { background: linear-gradient(90deg, #eef2ff 0%, #f8fafc 100%); border-left-color: #4f46e5; }
+    .head-teal { background: linear-gradient(90deg, #f0fdfa 0%, #f8fafc 100%); border-left-color: #0d9488; }
+    .head-green { background: linear-gradient(90deg, #f0fdf4 0%, #f8fafc 100%); border-left-color: #16a34a; }
+    .wc-box:nth-child(1) { background: #eff6ff; border-color: #bfdbfe; }
+    .wc-box:nth-child(2) { background: #eef2ff; border-color: #c7d2fe; }
+    .wc-box:nth-child(3) { background: #ecfeff; border-color: #a5f3fc; }
+    .wc-box:nth-child(4) { background: #f0fdf4; border-color: #bbf7d0; }
+    table.hist-table tbody tr:nth-child(even) { background: #f8fafc; }
+    table.hist-table tbody tr:hover { background: #eff6ff; }
+
+    .card-body { padding: 16px; }
+
+    .dropzone {
+      border: 2px dashed #94a3b8;
+      border-radius: 10px;
+      padding: 16px 14px;
+      text-align: center;
+      background: var(--surface-2);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      margin-bottom: 12px;
+    }
+    .dropzone.dragover { border-color: var(--primary); background: var(--primary-soft); }
+    .dropzone strong { color: var(--primary); }
+    .dropzone p { margin: 4px 0 0; font-size: 0.82rem; color: var(--muted); }
+
+    input[type="file"] { display: none; }
+
+    .ocr-status {
+      font-size: 0.84rem;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+      margin-bottom: 12px;
+      display: none;
+    }
+    .ocr-status.show { display: block; }
+    .ocr-status.warn { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
+
+    .preview-wrap {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #0f172a;
+      min-height: 220px;
+      max-height: 440px;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+    }
+    .preview-wrap img { max-width: 100%; height: auto; border-radius: 4px; display: none; }
+    .preview-placeholder { color: #94a3b8; font-size: 0.85rem; text-align: center; padding: 20px; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 560px) {
+      .form-grid { grid-template-columns: 1fr; }
+    }
+
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #334155;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .req-tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border: 1px solid var(--warn-border);
+    }
+    .ok-tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      border: 1px solid var(--ok-border);
+    }
+    .err-tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--err-bg);
+      color: var(--err-text);
+      border: 1px solid var(--err-border);
+    }
+
+    input[type="text"], select, textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 0.88rem;
+      color: var(--text);
+      background: #fff;
+      outline: none;
+      font-family: inherit;
+    }
+    input[type="text"]:focus, select:focus, textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+    }
+
+    input.needs-input { border-color: var(--warn-border); background: var(--warn-bg); }
+    input.dup-input { border-color: #dc2626; background: var(--err-bg); }
+
+    .folder-box {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--primary-soft);
+      border: 1px solid #bfdbfe;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.83rem;
+    }
+
+    .dup-alert {
+      margin-top: 4px;
+      padding: 8px 11px;
+      border-radius: 8px;
+      background: var(--err-bg);
+      border: 1px solid var(--err-border);
+      color: var(--err-text);
+      font-size: 0.82rem;
+      font-weight: 600;
+      display: none;
+    }
+    .dup-alert.show { display: block; }
+
+    .nav-choice-box {
+      display: none;
+      gap: 8px;
+      margin-top: 4px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      font-size: 0.82rem;
+      color: var(--warn-text);
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .nav-choice-box.show { display: flex; }
+
+    /* Step 1 & Step 2 Check Boxes */
+    .step-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: var(--surface-2);
+      margin-top: 10px;
+    }
+    .step-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .compare-inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 680px) {
+      .compare-inputs { grid-template-columns: 1fr; }
+    }
+
+    .wc-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    @media (max-width: 560px) {
+      .wc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .wc-box {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      text-align: center;
+    }
+    .wc-val { font-size: 1rem; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
+    .wc-lbl { font-size: 0.71rem; color: var(--muted); }
+
+    .status-banner {
+      margin-top: 8px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      display: none;
+    }
+    .status-banner.show { display: block; }
+    .status-banner.ok { background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok-border); }
+    .status-banner.err { background: var(--err-bg); color: var(--err-text); border: 1px solid var(--err-border); }
+    .status-banner.info { background: var(--primary-soft); color: #1e40af; border: 1px solid #93c5fd; }
+
+    .diff-highlight-grid {
+      display: none;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .diff-highlight-grid.show { display: grid; }
+    @media (max-width: 680px) {
+      .diff-highlight-grid { grid-template-columns: 1fr; }
+    }
+
+    textarea.tall-editor {
+      min-height: 220px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      resize: vertical;
+    }
+    .hl-pane {
+      background: #fff;
+      border: 1px solid #fca5a5;
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9rem;
+      line-height: 1.65;
+      white-space: pre-wrap;
+      word-break: break-word;
+      min-height: 140px;
+      max-height: 460px;
+      overflow-y: auto;
+    }
+    .hl-pane.expanded {
+      max-height: none;
+    }
+    .hl-pane-title {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    mark.diff-del { background: #fca5a5; color: #7f1d1d; border-radius: 2px; padding: 0 1px; }
+    mark.diff-add { background: #86efac; color: #14532d; border-radius: 2px; padding: 0 1px; }
+    mark.vn-accent { background: #fde047; color: #991b1b; font-weight: 700; padding: 0 2px; border-radius: 3px; border-bottom: 2px solid #dc2626; }
+    mark.sp-char { background: #fed7aa; color: #9a3412; font-weight: 700; padding: 0 2px; border-radius: 3px; border: 1px solid #ea580c; }
+
+    .special-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+      align-items: center;
+    }
+    .special-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #fff;
+      border: 1px solid #fca5a5;
+      border-radius: 6px;
+      padding: 3px 6px;
+      font-size: 0.8rem;
+    }
+    .special-row input { width: 76px; padding: 3px 6px; font-size: 0.8rem; }
+
+    .output-box {
+      width: 100%;
+      min-height: 200px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88rem;
+      line-height: 1.55;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 14px;
+      resize: vertical;
+    }
+
+    .rule-pill {
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      margin-top: 10px;
+    }
+
+    /* Kho so VE, VA, VL, VB, VD */
+    .pool-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .pool-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pool-tab {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pool-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .release-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      padding: 10px 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 12px;
+    }
+    .release-bar input { max-width: 320px; }
+
+    .pool-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+      gap: 5px;
+      margin-bottom: 14px;
+    }
+    .num-chip {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 2px;
+      text-align: center;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+    }
+    .num-chip.free { background: #f0fdf4; color: #166534; border-color: #bbf7d0; }
+    .num-chip.active-used { background: #fee2e2; color: #991b1b; border-color: #fca5a5; opacity: 0.52; cursor: not-allowed; pointer-events: none; }
+
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 360px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    table.hist-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    table.hist-table th {
+      position: sticky; top: 0; background: #f1f5f9;
+      border-bottom: 1px solid var(--border); padding: 8px 10px; text-align: left; font-weight: 700; color: #334155; z-index: 1;
+    }
+    table.hist-table td { padding: 7px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+    .status-pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; white-space: nowrap;
+    }
+    .status-pill.active { background: var(--err-bg); color: var(--err-text); border: 1px solid var(--err-border); }
+    .status-pill.released { background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok-border); }
+
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: #0f172a; color: #fff;
+      padding: 10px 16px; border-radius: 8px; font-size: 0.85rem; font-weight: 500;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2); opacity: 0; transform: translateY(10px);
+      pointer-events: none; transition: all 0.2s ease; z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div>
+        <h1>Tạo bản tin phát Navtex &amp; Kiểm tra 2 bước</h1>
+      </div>
+      <div class="toolbar">
+        <button type="button" class="btn" id="btnSample">Nạp ví dụ chuẩn</button>
+        <button type="button" class="btn" id="btnReset">Làm mới</button>
+        <button type="button" class="btn btn-primary" id="btnCopy">Sao chép bản tin</button>
+        <button type="button" class="btn" id="btnDownload">TẠO FILE PHÁT NAVTEX 490 HOÀN CHỈNH</button>
+      </div>
+    </header>
+
+    <div class="grid-main">
+      <!-- Left: Image Upload & OCR -->
+      <div>
+        <div class="card">
+          <div class="card-head head-cyan">
+            <span>1. Ảnh chụp tiếp nhận bản tin (PNG / JPG)</span>
+            <label class="btn" for="imgInput">Chọn ảnh từ máy</label>
+            <input type="file" id="imgInput" accept="image/png,image/jpeg,image/jpg" />
+          </div>
+          <div class="card-body">
+            <div class="dropzone" id="dropzone">
+              <strong>Kéo thả ảnh PNG / JPG vào đây</strong> (hoặc nhấn <strong>Ctrl+V</strong> để dán ảnh chụp màn hình)
+              <p>Tự động quét OCR: Thời gian nhận, Mã bản tin Đài, Mã bản tin nguồn và Tóm tắt bản tin.</p>
+            </div>
+            <div class="ocr-status" id="ocrStatus"></div>
+            <div class="preview-wrap">
+              <img id="imgPreview" alt="Xem trước ảnh tiếp nhận MSI" />
+              <div class="preview-placeholder" id="imgPlaceholder">Chưa có ảnh nào được tải lên.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Extracted Fields, Folder Creation, 2-Step Check & Output -->
+      <div>
+        <div class="card">
+          <div class="card-head">
+            <span>2. Thông tin trích xuất &amp; Tạo thư mục Mã bản tin nguồn</span>
+          </div>
+          <div class="card-body">
+            <div class="form-grid">
+              <div class="field">
+                <label for="receiveTime">Thời gian nhận (trên ảnh)</label>
+                <input type="text" id="receiveTime" placeholder="VD: 20:14:00 03/12/2026" />
+              </div>
+              <div class="field">
+                <label for="stationCode">Mã bản tin Đài (trên ảnh)</label>
+                <input type="text" id="stationCode" placeholder="VD: 8786/2026/HCMR-MET-NTX" />
+              </div>
+
+              <div class="field full">
+                <label for="sourceCode">Mã bản tin nguồn (trên ảnh — dùng đặt tên thư mục trống)</label>
+                <input type="text" id="sourceCode" placeholder="VD: 6161/2026/VIS-TTNH.TB.NB" />
+                <div class="folder-box">
+                  <div>
+                    Tên thư mục chuẩn hóa: <strong id="folderNamePreview">[Chưa có Mã bản tin nguồn]</strong>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-primary btn-sm" id="btnCreateSourceFolder">Tạo thư mục trống</button>
+                    <button type="button" class="btn btn-sm" id="btnCopyFolderName">Sao chép tên</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="field full">
+                <label for="msgSummary">Tóm tắt bản tin (dùng làm cột "Chi tiết" khi xuất Excel)</label>
+                <input type="text" id="msgSummary" placeholder="VD: TIN CANH BAO DONG, LOC XOAY VA GIO GIAT MANH..." />
+              </div>
+
+              <div class="field">
+                <label for="msgType">Loại bản tin (từ Mã Đài)</label>
+                <select id="msgType">
+                  <option value="MET">MET (Khí tượng) → VB</option>
+                  <option value="WX">WX (Thời tiết biển) → VE</option>
+                  <option value="NAV">NAV (Hàng hải) → VL hoặc VA</option>
+                  <option value="SAR">SAR (Tìm kiếm cứu nạn) → VD</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="zczcPrefix">
+                  <span>Mã ZCZC (Tiền tố)</span>
+                  <span class="ok-tag" id="prefixBadge">VB</span>
+                </label>
+                <select id="zczcPrefix">
+                  <option value="VB">VB (MET)</option>
+                  <option value="VE">VE (WX)</option>
+                  <option value="VL">VL (NAV - Khẩn/Lớn)</option>
+                  <option value="VA">VA (NAV - Cảnh báo)</option>
+                  <option value="VD">VD (SAR)</option>
+                </select>
+                <div class="nav-choice-box" id="navChoiceBox">
+                  <span><strong>NAV:</strong> Chọn chính xác <strong>VL</strong> hay <strong>VA</strong>:</span>
+                  <button type="button" class="btn btn-sm" id="btnPickVL">Chọn VL</button>
+                  <button type="button" class="btn btn-sm" id="btnPickVA">Chọn VA</button>
+                </div>
+              </div>
+
+              <div class="field full">
+                <label for="zczcNum">
+                  <span>Số thứ tự sau mã ZCZC (01–99, tự điền chính xác — tự động rà soát trùng)</span>
+                  <span class="req-tag" id="numBadge">Cần nhập</span>
+                </label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                  <input type="text" id="zczcNum" class="needs-input" style="flex:1;min-width:150px;" placeholder="Nhập 2 chữ số (01 - 99)" maxlength="2" />
+                  <button type="button" class="btn btn-sm" id="btnSuggestNext">Gợi ý số trống tiếp theo</button>
+                  <button type="button" class="btn btn-ok btn-sm" id="btnRegisterNum">Ghi nhận cấp số này</button>
+                </div>
+                <div class="dup-alert" id="dupAlert"></div>
+              </div>
+            </div>
+
+
+
+            <div class="rule-pill">
+              Quy ước áp dụng: <strong>WX = VE</strong> | <strong>MET = VB</strong> | <strong>SAR = VD</strong> | <strong>NAV = VL hoặc VA</strong> | Định dạng giờ: <code>DDHHMMLT MON YYYY</code> | Header Đài: <code>VUNGTAURADIO VT[LOẠI][SỐ]</code>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head head-indigo">
+            <span>3. Bản tin Navtex hoàn chỉnh</span>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span id="charCount" style="font-size:0.8rem;color:var(--muted);font-weight:500;">0 ký tự</span>
+              <button type="button" class="btn btn-sm" id="btnCopyCard3">Copy</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnExportFile">Xuất file</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <textarea class="output-box" id="outputBox" readonly></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- Full-Width Section: Step 1 & Step 2 Content Comparison -->
+    <div class="card">
+      <div class="card-head head-teal">
+        <span>Bước 1</span>
+      </div>
+      <div class="card-body">
+            <!-- BƯỚC 1: ĐỐI CHIẾU NTX-490 VỚI BM02 -->
+            <div class="step-box">
+              <div class="step-title">
+                <span>Kiểm tra Bước 1: Đối chiếu nội dung NTX-490 với BM02 (Bôi đen đoạn cần đếm hoặc đếm toàn bộ)</span>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn btn-sm" id="btnCleanBm02Lines">Xóa cách dòng BM02</button><button type="button" class="btn btn-sm" id="btnToggleExpandDiff">Mở rộng khung đọc</button><button type="button" class="btn btn-primary btn-sm" id="btnStep1CountCompare">Đếm ký tự &amp; Đối chiếu BM02</button></div>
+              </div>
+              <div class="compare-inputs">
+                <div class="field">
+                  <label for="bodyText">
+                    <span>Nội dung bản tin NTX-490</span>
+                    <span class="req-tag" id="bodyBadge">Cần dán</span>
+                  </label>
+                  <textarea id="bodyText" class="tall-editor" rows="9" placeholder="Dán nội dung bản tin NTX-490 vào đây (bôi đen để đếm riêng)..."></textarea>
+                  <div class="wc-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+                    <div class="wc-box"><div class="wc-val" id="wcNtxNoSpace">0</div><div class="wc-lbl">Toàn bộ (không dấu cách)</div></div>
+                    <div class="wc-box"><div class="wc-val" id="wcNtxSpace">0</div><div class="wc-lbl">Toàn bộ (có dấu cách)</div></div>
+                    <div class="wc-box" style="background:#fef9c3;border-color:#fde047;"><div class="wc-val" id="wcNtxSelNoSpace">0</div><div class="wc-lbl" id="wcNtxSelLbl">Bôi đen (không dấu cách)</div></div>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="bm02Text">
+                    <span>Nội dung BM02 (đối chiếu)</span>
+                    <span class="req-tag" id="bm02Badge">Chưa dán</span>
+                  </label>
+                  <textarea id="bm02Text" class="tall-editor" rows="9" placeholder="Dán nội dung BM02 vào đây (bôi đen để đếm riêng)..."></textarea>
+                  <div class="wc-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+                    <div class="wc-box"><div class="wc-val" id="wcBm02NoSpace">0</div><div class="wc-lbl">Toàn bộ (không dấu cách)</div></div>
+                    <div class="wc-box"><div class="wc-val" id="wcBm02Space">0</div><div class="wc-lbl">Toàn bộ (có dấu cách)</div></div>
+                    <div class="wc-box" style="background:#fef9c3;border-color:#fde047;"><div class="wc-val" id="wcBm02SelNoSpace">0</div><div class="wc-lbl" id="wcBm02SelLbl">Bôi đen (không dấu cách)</div></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="status-banner" id="step1Banner"></div>
+              <div class="diff-highlight-grid" id="step1DiffGrid">
+                <div>
+                  <div class="hl-pane-title">NTX-490 (phần lệch được tô sáng)</div>
+                  <div class="hl-pane" id="hlNtxDiff"></div>
+                </div>
+                <div>
+                  <div class="hl-pane-title">BM02 (phần lệch được tô sáng)</div>
+                  <div class="hl-pane" id="hlBm02Diff"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- BƯỚC 2: CHECK KÝ TỰ ĐẶC BIỆT & TIẾNG VIỆT KHÔNG DẤU -->
+            <div class="step-box">
+              <div class="step-title">
+                <span>Kiểm tra Bước 2: Ký tự đặc biệt &amp; Tiếng Việt không dấu</span>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-primary btn-sm" id="btnStep2Check">Check</button>
+                  <button type="button" class="btn btn-ok btn-sm" id="btnFinishStep2" style="display:none;">Xử lý hoàn thiện</button>
+                </div>
+              </div>
+
+              <div class="status-banner" id="step2Banner"></div>
+
+              <div id="step2HighlightWrap" style="display:none;margin-top:8px;">
+                <div class="hl-pane-title">Highlight nội dung NTX-490 (Cam = Ký tự đặc biệt | Vàng = Có dấu Tiếng Việt)</div>
+                <div class="hl-pane" id="step2HighlightPane"></div>
+              </div>
+            </div>
+
+            <div class="status-banner" id="overallReadyBanner"></div>
+      </div>
+    </div>
+
+    <!-- Section 4: Pool Management & Excel Export -->
+    <div class="card">
+      <div class="card-head head-green">
+        <span>Quản lý kho số VE, VA, VL, VB, VD (01–99)</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-ok btn-sm" id="btnExportExcel">Xuất file Excel thống kê</button>
+          <button type="button" class="btn btn-err btn-sm" id="btnClearHistory">Xóa lịch sử</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="release-bar" style="background:#eff6ff;border-color:#93c5fd;">
+          <strong style="font-size:0.84rem;color:#1e40af;">Đồng bộ Google Sheets (nhiều máy):</strong>
+          <input type="text" id="sheetSyncUrl" style="flex:1;min-width:240px;" placeholder="Dán URL Web App (https://script.google.com/macros/s/.../exec)" />
+          <button type="button" class="btn btn-primary btn-sm" id="btnSyncNow">Kết nối &amp; Đồng bộ ngay</button>
+          <span class="status-pill released" id="syncStatusBadge">Chế độ cục bộ (1 máy)</span>
+        </div>
+
+        <div class="release-bar">
+          <strong style="font-size:0.84rem;">Giải phóng số hết hiệu lực (phát xong / phát đủ):</strong>
+          <input type="text" id="releaseInput" placeholder="Nhập mã cần giải phóng, vd: VB05, VE12, VA03" />
+          <button type="button" class="btn btn-warn btn-sm" id="btnReleaseInput">Giải phóng kho số</button>
+          <span style="font-size:0.78rem;color:var(--muted);">Số sau khi giải phóng quay lại trạng thái trống để tái sử dụng (01–99 quay vòng).</span>
+        </div>
+
+        <div class="pool-controls">
+          <div class="pool-tabs" id="poolTabs">
+            <button type="button" class="pool-tab active" data-type="VB">VB (MET)</button>
+            <button type="button" class="pool-tab" data-type="VE">VE (WX)</button>
+            <button type="button" class="pool-tab" data-type="VL">VL (NAV)</button>
+            <button type="button" class="pool-tab" data-type="VA">VA (NAV)</button>
+            <button type="button" class="pool-tab" data-type="VD">VD (SAR)</button>
+          </div>
+          <div id="poolSummaryText" style="font-size:0.82rem;color:var(--muted);font-weight:600;"></div>
+        </div>
+
+        <div class="pool-grid" id="poolGrid"></div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <strong style="font-size:0.88rem;">Bảng tổng hợp lịch sử cấp số &amp; Chi tiết bản tin</strong>
+          <select id="histFilter" style="width:auto;padding:5px 10px;font-size:0.82rem;">
+            <option value="ALL">Tất cả bản ghi</option>
+            <option value="ACTIVE">Chỉ số đang còn hiệu lực</option>
+            <option value="RELEASED">Chỉ số đã giải phóng</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table class="hist-table">
+            <thead>
+              <tr>
+                <th>STT</th>
+                <th>Mã ZCZC</th>
+                <th>Mã bản tin Đài</th>
+                <th>Giờ / Ngày / Tháng / Năm</th>
+                <th>Chi tiết (Tóm tắt bản tin)</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="histTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "vtr_navtex_pool_history_v1";
+    const SHEET_URL_KEY = "vtr_navtex_sheet_url_v1";
+    let syncTimerId = null;
+    const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+    const VN_ACCENT_REGEX = /[àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬĐÈÉẺẼẸÊỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢÙÚỦŨỤƯỪỨỬỮỰỲÝỶỸỴ\u0300-\u036f]/;
+    const SPECIAL_CHAR_REGEX = /[&%<>;°º˚’‘‛′“”″]/;
+
+    const els = {
+      dropzone: document.getElementById("dropzone"),
+      imgInput: document.getElementById("imgInput"),
+      imgPreview: document.getElementById("imgPreview"),
+      imgPlaceholder: document.getElementById("imgPlaceholder"),
+      ocrStatus: document.getElementById("ocrStatus"),
+      receiveTime: document.getElementById("receiveTime"),
+      stationCode: document.getElementById("stationCode"),
+      sourceCode: document.getElementById("sourceCode"),
+      folderNamePreview: document.getElementById("folderNamePreview"),
+      msgSummary: document.getElementById("msgSummary"),
+      msgType: document.getElementById("msgType"),
+      zczcPrefix: document.getElementById("zczcPrefix"),
+      prefixBadge: document.getElementById("prefixBadge"),
+      navChoiceBox: document.getElementById("navChoiceBox"),
+      zczcNum: document.getElementById("zczcNum"),
+      numBadge: document.getElementById("numBadge"),
+      dupAlert: document.getElementById("dupAlert"),
+      bodyText: document.getElementById("bodyText"),
+      bm02Text: document.getElementById("bm02Text"),
+      bodyBadge: document.getElementById("bodyBadge"),
+      bm02Badge: document.getElementById("bm02Badge"),
+      wcNtxNoSpace: document.getElementById("wcNtxNoSpace"),
+      wcNtxSpace: document.getElementById("wcNtxSpace"),
+      wcBm02NoSpace: document.getElementById("wcBm02NoSpace"),
+      wcBm02Space: document.getElementById("wcBm02Space"),
+      wcNtxSelNoSpace: document.getElementById("wcNtxSelNoSpace"),
+      wcNtxSelLbl: document.getElementById("wcNtxSelLbl"),
+      wcBm02SelNoSpace: document.getElementById("wcBm02SelNoSpace"),
+      wcBm02SelLbl: document.getElementById("wcBm02SelLbl"),
+      step1Banner: document.getElementById("step1Banner"),
+      step1DiffGrid: document.getElementById("step1DiffGrid"),
+      hlNtxDiff: document.getElementById("hlNtxDiff"),
+      hlBm02Diff: document.getElementById("hlBm02Diff"),
+      step2Banner: document.getElementById("step2Banner"),
+      btnFinishStep2: document.getElementById("btnFinishStep2"),
+      step2HighlightWrap: document.getElementById("step2HighlightWrap"),
+      step2HighlightPane: document.getElementById("step2HighlightPane"),
+      overallReadyBanner: document.getElementById("overallReadyBanner"),
+      outputBox: document.getElementById("outputBox"),
+      charCount: document.getElementById("charCount"),
+      sheetSyncUrl: document.getElementById("sheetSyncUrl"),
+      syncStatusBadge: document.getElementById("syncStatusBadge"),
+      releaseInput: document.getElementById("releaseInput"),
+      poolTabs: document.getElementById("poolTabs"),
+      poolGrid: document.getElementById("poolGrid"),
+      poolSummaryText: document.getElementById("poolSummaryText"),
+      histFilter: document.getElementById("histFilter"),
+      histTableBody: document.getElementById("histTableBody"),
+      toast: document.getElementById("toast")
+    };
+
+    let activePoolType = "VB";
+    let poolHistory = [];
+    let lastNtxSel = "";
+    let lastBm02Sel = "";
+    let step1Passed = false;
+    let step2Passed = false;
+
+    function getSheetUrl() {
+      const u = els.sheetSyncUrl.value.trim();
+      return /^https:\/\//i.test(u) ? u : "";
+    }
+
+    function setSyncBadge(text, isOk = true) {
+      els.syncStatusBadge.textContent = text;
+      els.syncStatusBadge.className = "status-pill " + (isOk ? "released" : "active");
+    }
+
+    function loadStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) poolHistory = parsed;
+        }
+        const savedUrl = localStorage.getItem(SHEET_URL_KEY);
+        if (savedUrl) els.sheetSyncUrl.value = savedUrl;
+      } catch {}
+    }
+
+    function saveStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(poolHistory));
+        localStorage.setItem(SHEET_URL_KEY, els.sheetSyncUrl.value.trim());
+      } catch {}
+    }
+
+    async function syncFromSheet(silent = false) {
+      const url = getSheetUrl();
+      if (!url) {
+        setSyncBadge("Chế độ cục bộ (1 máy)", true);
+        return false;
+      }
+      try {
+        const resp = await fetch(`${url}?action=list&_t=${Date.now()}`);
+        const data = await resp.json();
+        if (data && data.ok && Array.isArray(data.records)) {
+          poolHistory = data.records;
+          saveStorage();
+          renderPoolAndHistory();
+          checkDuplicateZczc();
+          setSyncBadge(`Đã đồng bộ (${data.serverTime || "vừa xong"})`, true);
+          if (!silent) showToast("Đã đồng bộ kho số từ Google Sheets");
+          return true;
+        }
+        setSyncBadge("Lỗi phản hồi từ Google Sheets", false);
+        if (!silent) showToast("Không đọc được dữ liệu từ URL Google Sheets");
+      } catch {
+        setSyncBadge("Mất kết nối (dùng tạm bộ nhớ máy)", false);
+        if (!silent) showToast("Lỗi kết nối Google Sheets — đang dùng dữ liệu cục bộ");
+      }
+      return false;
+    }
+
+    function startAutoSync() {
+      if (syncTimerId) clearInterval(syncTimerId);
+      if (getSheetUrl()) {
+        syncTimerId = setInterval(() => syncFromSheet(true), 15000);
+      }
+    }
+
+    function showToast(msg) {
+      els.toast.textContent = msg;
+      els.toast.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => els.toast.classList.remove("show"), 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function setOcrStatus(msg, isWarn = false) {
+      els.ocrStatus.textContent = msg;
+      els.ocrStatus.className = "ocr-status show" + (isWarn ? " warn" : "");
+    }
+
+    function sanitizeFolderName(raw) {
+      return raw.trim().replace(/[\\/:*?"<>|]+/g, "-").replace(/^-+|-+$/g, "");
+    }
+
+    function updateFolderPreview() {
+      const safe = sanitizeFolderName(els.sourceCode.value);
+      els.folderNamePreview.textContent = safe || "[Chưa có Mã bản tin nguồn]";
+    }
+
+    async function createEmptySourceFolder() {
+      const folderName = sanitizeFolderName(els.sourceCode.value);
+      if (!folderName) {
+        showToast("Vui lòng nhập hoặc quét Mã bản tin nguồn trước");
+        return;
+      }
+      if (typeof window.showDirectoryPicker === "function") {
+        try {
+          const parentHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+          await parentHandle.getDirectoryHandle(folderName, { create: true });
+          showToast(`Đã tạo thư mục trống: ${folderName}`);
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") {
+            showToast("Đã hủy chọn thư mục");
+            return;
+          }
+        }
+      }
+      // Fallback: copy folder name so user can paste Ctrl+V when creating New Folder
+      try {
+        await navigator.clipboard.writeText(folderName);
+      } catch {}
+      showToast(`Đã sao chép tên thư mục "${folderName}" để bạn dán tạo nhanh`);
+    }
+
+    function pad2(n) {
+      const num = parseInt(String(n).trim(), 10);
+      if (isNaN(num) || num < 1 || num > 99) return "";
+      return String(num).padStart(2, "0");
+    }
+
+    function getActiveRecord(prefix, num2) {
+      const code = `${prefix}${num2}`;
+      return poolHistory.find(r => r.code === code && r.status === "ACTIVE") || null;
+    }
+
+    function suggestNextFreeNumber(prefix) {
+      const activeSet = new Set(
+        poolHistory.filter(r => r.prefix === prefix && r.status === "ACTIVE").map(r => r.num)
+      );
+      const lastRec = [...poolHistory].reverse().find(r => r.prefix === prefix);
+      let start = lastRec ? (parseInt(lastRec.num, 10) % 99) + 1 : 1;
+      for (let step = 0; step < 99; step++) {
+        const candidate = ((start - 1 + step) % 99) + 1;
+        const c2 = String(candidate).padStart(2, "0");
+        if (!activeSet.has(c2)) return c2;
+      }
+      return "";
+    }
+
+    function checkDuplicateZczc() {
+      const prefix = els.zczcPrefix.value;
+      const num2 = pad2(els.zczcNum.value.trim());
+      if (!num2) {
+        els.zczcNum.classList.remove("dup-input");
+        els.dupAlert.classList.remove("show");
+        els.dupAlert.textContent = "";
+        return null;
+      }
+      const existing = getActiveRecord(prefix, num2);
+      if (existing) {
+        els.zczcNum.classList.add("dup-input");
+        els.zczcNum.classList.remove("needs-input");
+        els.numBadge.className = "err-tag";
+        els.numBadge.textContent = "TRÙNG SỐ";
+        els.dupAlert.innerHTML = `CẢNH BÁO TRÙNG SỐ: Mã <strong>${escapeHtml(existing.code)}</strong> đang được sử dụng và còn hiệu lực cho bản tin <strong>${escapeHtml(existing.stationCode || "(chưa rõ)")}</strong> lúc <strong>${escapeHtml(existing.receiveTime || "(chưa rõ)")}</strong>.`;
+        els.dupAlert.classList.add("show");
+        return existing;
+      } else {
+        els.zczcNum.classList.remove("dup-input");
+        els.dupAlert.classList.remove("show");
+        els.dupAlert.textContent = "";
+        return null;
+      }
+    }
+
+    async function registerCurrentNumber(silentIfAlreadySame = false) {
+      const prefix = els.zczcPrefix.value;
+      const num2 = pad2(els.zczcNum.value);
+      if (!num2) {
+        showToast("Vui lòng nhập số thứ tự hợp lệ từ 01 đến 99");
+        return false;
+      }
+      const existing = getActiveRecord(prefix, num2);
+      const stCode = els.stationCode.value.trim();
+      const recTime = els.receiveTime.value.trim();
+      const summary = els.msgSummary.value.trim();
+
+      if (existing) {
+        if (silentIfAlreadySame && existing.stationCode === stCode && existing.receiveTime === recTime) {
+          return true;
+        }
+        showToast(`Mã ${prefix}${num2} đang còn hiệu lực cho ${existing.stationCode}!`);
+        return false;
+      }
+
+      const newRec = {
+        id: Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+        code: `${prefix}${num2}`,
+        prefix,
+        num: num2,
+        stationCode: stCode || "[Chưa nhập Mã Đài]",
+        receiveTime: recTime || "[Chưa nhập Giờ/Ngày]",
+        detail: summary || "",
+        status: "ACTIVE",
+        createdAt: new Date().toLocaleString("vi-VN"),
+        releasedAt: ""
+      };
+
+      const url = getSheetUrl();
+      if (url) {
+        try {
+          const resp = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ action: "register", record: newRec })
+          });
+          const data = await resp.json();
+          if (data && data.records) poolHistory = data.records;
+          if (!data.ok && data.error === "DUPLICATE") {
+            saveStorage();
+            renderPoolAndHistory();
+            checkDuplicateZczc();
+            showToast(`TRÙNG SỐ: Máy khác vừa cấp ${prefix}${num2} trước đó!`);
+            return false;
+          }
+          if (data && data.ok) {
+            saveStorage();
+            activePoolType = prefix;
+            renderPoolAndHistory();
+            checkDuplicateZczc();
+            setSyncBadge("Đã đồng bộ Google Sheets", true);
+            showToast(`Đã cấp & đồng bộ ${prefix}${num2} lên Google Sheets`);
+            return true;
+          }
+        } catch {
+          setSyncBadge("Lỗi gửi lên Sheets (lưu cục bộ)", false);
+        }
+      }
+
+      poolHistory.push(newRec);
+      saveStorage();
+      activePoolType = prefix;
+      renderPoolAndHistory();
+      checkDuplicateZczc();
+      showToast(`Đã ghi nhận cấp số ${prefix}${num2} vào kho đang hiệu lực`);
+      return true;
+    }
+
+    async function releaseCodes(codeList) {
+      const tokens = codeList.toUpperCase().split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
+      if (tokens.length === 0) {
+        showToast("Vui lòng nhập mã cần giải phóng (VD: VB05)");
+        return;
+      }
+      const normalizedList = tokens.map(tok => {
+        const m = tok.match(/^(V[EALBD])(\d{1,2})$/);
+        return m ? `${m[1]}${m[2].padStart(2, "0")}` : tok;
+      });
+
+      const url = getSheetUrl();
+      if (url) {
+        try {
+          const resp = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ action: "release", codes: normalizedList })
+          });
+          const data = await resp.json();
+          if (data && data.ok && Array.isArray(data.records)) {
+            poolHistory = data.records;
+            saveStorage();
+            renderPoolAndHistory();
+            checkDuplicateZczc();
+            setSyncBadge("Đã đồng bộ Google Sheets", true);
+            if (data.releasedCount > 0) showToast(`Đã giải phóng ${data.releasedCount} mã trên Google Sheets`);
+            else showToast("Không tìm thấy mã nào đang hiệu lực trên Google Sheets");
+            return;
+          }
+        } catch {
+          setSyncBadge("Lỗi kết nối Sheets (xử lý cục bộ)", false);
+        }
+      }
+
+      let releasedCount = 0;
+      const nowStr = new Date().toLocaleString("vi-VN");
+      normalizedList.forEach(normalized => {
+        poolHistory.forEach(r => {
+          if (r.code === normalized && r.status === "ACTIVE") {
+            r.status = "RELEASED";
+            r.releasedAt = nowStr;
+            releasedCount++;
+          }
+        });
+      });
+      if (releasedCount > 0) {
+        saveStorage();
+        renderPoolAndHistory();
+        checkDuplicateZczc();
+        showToast(`Đã giải phóng ${releasedCount} mã số để tái sử dụng`);
+      } else {
+        showToast("Không tìm thấy mã nào đang còn hiệu lực khớp với nội dung nhập");
+      }
+    }
+
+    function renderPoolAndHistory() {
+      els.poolTabs.querySelectorAll(".pool-tab").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.type === activePoolType);
+      });
+      const activeMap = new Map();
+      poolHistory.forEach(r => {
+        if (r.prefix === activePoolType && r.status === "ACTIVE") activeMap.set(r.num, r);
+      });
+      els.poolSummaryText.textContent = `Nhóm ${activePoolType}: Đang hiệu lực ${activeMap.size}/99 số | Trống: ${99 - activeMap.size} số`;
+
+      let gridHtml = "";
+      for (let i = 1; i <= 99; i++) {
+        const n2 = String(i).padStart(2, "0");
+        const rec = activeMap.get(n2);
+        if (rec) {
+          gridHtml += `<div class="num-chip active-used" data-num="${n2}" aria-disabled="true" title="${escapeHtml(rec.code)} đã dùng và đang khóa cho ${escapeHtml(rec.stationCode)} (${escapeHtml(rec.receiveTime)})">&#128274; ${activePoolType}${n2}</div>`;
+        } else {
+          gridHtml += `<div class="num-chip free" data-num="${n2}" title="${activePoolType}${n2} đang trống - Nhấp để chọn số này">${n2}</div>`;
+        }
+      }
+      els.poolGrid.innerHTML = gridHtml;
+
+      const filter = els.histFilter.value;
+      const filtered = [...poolHistory].reverse().filter(r => {
+        if (filter === "ACTIVE") return r.status === "ACTIVE";
+        if (filter === "RELEASED") return r.status === "RELEASED";
+        return true;
+      });
+      if (filtered.length === 0) {
+        els.histTableBody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:20px;">Chưa có dữ liệu cấp số nào.</td></tr>`;
+        return;
+      }
+      els.histTableBody.innerHTML = filtered.map((r, idx) => {
+        const stBadge = r.status === "ACTIVE"
+          ? `<span class="status-pill active">Đang hiệu lực</span>`
+          : `<span class="status-pill released">Đã giải phóng (${escapeHtml(r.releasedAt)})</span>`;
+        const actionBtn = r.status === "ACTIVE"
+          ? `<span style="color:var(--err-text);font-size:0.75rem;font-weight:700;">&#128274; Đã khóa (nhập mã ở trên để giải phóng)</span>`
+          : `<span style="color:var(--muted);font-size:0.75rem;">Có thể tái sử dụng</span>`;
+        return `<tr><td>${idx + 1}</td><td><strong>${escapeHtml(r.code)}</strong></td><td>${escapeHtml(r.stationCode)}</td><td>${escapeHtml(r.receiveTime)}</td><td>${escapeHtml(r.detail || "—")}</td><td>${stBadge}</td><td>${actionBtn}</td></tr>`;
+      }).join("");
+    }
+
+    function exportExcelStats() {
+      if (poolHistory.length === 0) {
+        showToast("Chưa có dữ liệu lịch sử để xuất Excel");
+        return;
+      }
+      const rows = poolHistory.map((r, idx) => ({
+        "STT": idx + 1,
+        "Ma_ZCZC": r.code,
+        "Nhom": r.prefix,
+        "So_TT": r.num,
+        "Ma_Ban_Tin_Dai": r.stationCode,
+        "Gio_Ngay_Thang_Nam": r.receiveTime,
+        "Chi_Tiet": r.detail || "",
+        "Trang_Thai": r.status === "ACTIVE" ? "Dang hieu luc" : "Da giai phong",
+        "Thoi_Diem_Giai_Phong": r.releasedAt || ""
+      }));
+      if (typeof XLSX !== "undefined") {
+        const wb = XLSX.utils.book_new();
+        const ws1 = XLSX.utils.json_to_sheet(rows);
+        ws1["!cols"] = [{ wch: 6 }, { wch: 10 }, { wch: 8 }, { wch: 8 }, { wch: 26 }, { wch: 22 }, { wch: 48 }, { wch: 16 }, { wch: 22 }];
+        XLSX.utils.book_append_sheet(wb, ws1, "Thong_Ke_ZCZC");
+        const summaryTypes = ["VB", "VE", "VL", "VA", "VD"].map(t => {
+          const activeCount = poolHistory.filter(r => r.prefix === t && r.status === "ACTIVE").length;
+          const totalUsed = poolHistory.filter(r => r.prefix === t).length;
+          return { "Nhom_Ma": t, "Dang_Hieu_Luc": activeCount, "Con_Trong_Kho_99": 99 - activeCount, "Tong_Luot_Da_Cap": totalUsed };
+        });
+        const ws2 = XLSX.utils.json_to_sheet(summaryTypes);
+        XLSX.utils.book_append_sheet(wb, ws2, "Tong_Hop_Kho_So");
+        XLSX.writeFile(wb, "Thong_Ke_Kho_So_Navtex.xlsx");
+        showToast("Đã xuất file Thong_Ke_Kho_So_Navtex.xlsx");
+      } else {
+        const headers = Object.keys(rows[0]);
+        const csvLines = [headers.join(","), ...rows.map(row => headers.map(h => `"${String(row[h]).replace(/"/g, '""')}"`).join(","))];
+        const blob = new Blob(["\uFEFF" + csvLines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "Thong_Ke_Kho_So_Navtex.csv";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast("Đã xuất file CSV mở bằng Excel");
+      }
+    }
+
+    function diffWordsHtml(a, b) {
+      const wordsA = a.trim() ? a.trim().replace(/\s+/g, " ").split(" ") : [];
+      const wordsB = b.trim() ? b.trim().replace(/\s+/g, " ").split(" ") : [];
+      const n = wordsA.length;
+      const m = wordsB.length;
+      if (n * m > 250000) {
+        return {
+          h1: `<mark class="diff-del">${escapeHtml(a)}</mark>`,
+          h2: `<mark class="diff-add">${escapeHtml(b)}</mark>`
+        };
+      }
+      const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+      for (let i = n - 1; i >= 0; i--) {
+        for (let j = m - 1; j >= 0; j--) {
+          dp[i][j] = wordsA[i] === wordsB[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+        }
+      }
+      const out1 = [];
+      const out2 = [];
+      let i = 0, j = 0;
+      while (i < n && j < m) {
+        if (wordsA[i] === wordsB[j]) {
+          out1.push(escapeHtml(wordsA[i]));
+          out2.push(escapeHtml(wordsB[j]));
+          i++; j++;
+        } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+          out1.push(`<mark class="diff-del">${escapeHtml(wordsA[i])}</mark>`);
+          i++;
+        } else {
+          out2.push(`<mark class="diff-add">${escapeHtml(wordsB[j])}</mark>`);
+          j++;
+        }
+      }
+      while (i < n) out1.push(`<mark class="diff-del">${escapeHtml(wordsA[i++])}</mark>`);
+      while (j < m) out2.push(`<mark class="diff-add">${escapeHtml(wordsB[j++])}</mark>`);
+      return { h1: out1.join(" "), h2: out2.join(" ") };
+    }
+
+    function getSelectionOrAll(el, cachedSel) {
+      if (el.selectionEnd > el.selectionStart) {
+        return { text: el.value.slice(el.selectionStart, el.selectionEnd), isSel: true };
+      }
+      if (cachedSel) return { text: cachedSel, isSel: true };
+      return { text: el.value, isSel: false };
+    }
+
+    function runStep1Compare() {
+      const ntx = getSelectionOrAll(els.bodyText, lastNtxSel);
+      const bm = getSelectionOrAll(els.bm02Text, lastBm02Sel);
+
+      const ntxNoSp = ntx.text.replace(/\s/g, "").length;
+      const ntxSp = ntx.text.replace(/\r\n/g, "\n").length;
+      const bmNoSp = bm.text.replace(/\s/g, "").length;
+      const bmSp = bm.text.replace(/\r\n/g, "\n").length;
+
+      els.wcNtxNoSpace.textContent = ntxNoSp.toLocaleString("vi-VN");
+      els.wcNtxSpace.textContent = ntxSp.toLocaleString("vi-VN");
+      els.wcBm02NoSpace.textContent = bmNoSp.toLocaleString("vi-VN");
+      els.wcBm02Space.textContent = bmSp.toLocaleString("vi-VN");
+
+      if (!ntx.text.trim() && !bm.text.trim()) {
+        els.step1Banner.className = "status-banner show info";
+        els.step1Banner.textContent = "Vui lòng dán nội dung NTX-490 và BM02 để thực hiện Bước 1.";
+        els.step1DiffGrid.classList.remove("show");
+        step1Passed = false;
+        updateOverallReady();
+        return;
+      }
+
+      const normNtx = ntx.text.trim().replace(/\s+/g, " ");
+      const normBm = bm.text.trim().replace(/\s+/g, " ");
+      const scopeLabel = (ntx.isSel || bm.isSel) ? "đoạn bôi đen" : "toàn bộ nội dung";
+
+      if (ntxNoSp === bmNoSp && normNtx === normBm) {
+        els.step1Banner.className = "status-banner show ok";
+        els.step1Banner.textContent = `Khớp ký tự (${scopeLabel}: cùng ${ntxNoSp.toLocaleString("vi-VN")} ký tự không khoảng trắng — nội dung chữ khớp 100%).`;
+        els.step1DiffGrid.classList.remove("show");
+        els.hlNtxDiff.innerHTML = "";
+        els.hlBm02Diff.innerHTML = "";
+        step1Passed = true;
+      } else {
+        const delta = ntxNoSp - bmNoSp;
+        els.step1Banner.className = "status-banner show err";
+        els.step1Banner.textContent = ntxNoSp === bmNoSp
+          ? `Số ký tự không khoảng trắng bằng nhau (${ntxNoSp}) nhưng nội dung chữ có điểm khác biệt (đã tô sáng bên dưới):`
+          : `Ký tự không khớp (${scopeLabel}: NTX-490 có ${ntxNoSp} ký tự vs BM02 có ${bmNoSp} ký tự — lệch ${delta > 0 ? "+" + delta : delta} ký tự). Chỉ phần chữ khác nhau được tô sáng bên dưới:`;
+        const d = diffWordsHtml(ntx.text, bm.text);
+        els.hlNtxDiff.innerHTML = d.h1;
+        els.hlBm02Diff.innerHTML = d.h2;
+        els.step1DiffGrid.classList.add("show");
+        step1Passed = false;
+      }
+      updateOverallReady();
+    }
+
+    function runStep2Checks() {
+      const text = els.bodyText.value;
+      if (!text.trim()) {
+        els.step2Banner.className = "status-banner show info";
+        els.step2Banner.textContent = "Vui lòng dán nội dung NTX-490 rồi bấm Check.";
+        els.btnFinishStep2.style.display = "none";
+        els.step2HighlightWrap.style.display = "none";
+        step2Passed = false;
+        updateOverallReady();
+        return;
+      }
+
+      const spMatches = [...text].filter(ch => SPECIAL_CHAR_REGEX.test(ch));
+      const vnMatches = [...text].filter(ch => VN_ACCENT_REGEX.test(ch));
+
+      if (spMatches.length === 0 && vnMatches.length === 0) {
+        els.step2Banner.className = "status-banner show ok";
+        els.step2Banner.textContent = "Đạt Bước 2: Không có ký tự đặc biệt & Tieng Viet khong dau.";
+        els.btnFinishStep2.style.display = "none";
+        els.step2HighlightWrap.style.display = "none";
+        els.step2HighlightPane.innerHTML = "";
+        step2Passed = true;
+      } else {
+        const issues = [];
+        if (spMatches.length > 0) issues.push(`Ký tự đặc biệt (${spMatches.length})`);
+        if (vnMatches.length > 0) issues.push(`Có dấu Tiếng Việt (${vnMatches.length} ký tự)`);
+        els.step2Banner.className = "status-banner show err";
+        els.step2Banner.textContent = `Phát hiện: ${issues.join(" | ")} — đã tô sáng bên dưới. Bấm "Xử lý hoàn thiện" để làm sạch tự động.`;
+        els.btnFinishStep2.style.display = "inline-flex";
+
+        let html = "";
+        for (const ch of text) {
+          if (SPECIAL_CHAR_REGEX.test(ch)) {
+            html += `<mark class="sp-char">${escapeHtml(ch)}</mark>`;
+          } else if (VN_ACCENT_REGEX.test(ch)) {
+            html += `<mark class="vn-accent">${escapeHtml(ch)}</mark>`;
+          } else {
+            html += escapeHtml(ch);
+          }
+        }
+        els.step2HighlightPane.innerHTML = html;
+        els.step2HighlightWrap.style.display = "block";
+        step2Passed = false;
+      }
+      updateOverallReady();
+    }
+
+    function updateOverallReady() {
+      if (step1Passed && step2Passed && els.bodyText.value.trim()) {
+        els.overallReadyBanner.className = "status-banner show ok";
+        els.overallReadyBanner.textContent = "ĐẠT KIỂM TRA NỘI DUNG (Bước 1 Khớp ký tự & Bước 2 Sạch ký tự đặc biệt / Không dấu) — Sẵn sàng cấp số ZCZC và Xuất file.";
+      } else {
+        els.overallReadyBanner.className = "status-banner";
+      }
+    }
+
+    function removeVietnameseAccents(str) {
+      return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D");
+    }
+
+    function formatNavtexDateTime(raw) {
+      const s = raw.trim();
+      let m = s.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s+(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+      if (m) {
+        const hh = m[1].padStart(2, "0"), mm = m[2].padStart(2, "0"), dd = m[3].padStart(2, "0");
+        const monIdx = parseInt(m[4], 10) - 1, yyyy = m[5];
+        if (monIdx >= 0 && monIdx < 12) return `${dd}${hh}${mm}LT ${MONTHS[monIdx]} ${yyyy}`;
+      }
+      m = s.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})\s+(\d{1,2}):(\d{2})/);
+      if (m) {
+        const dd = m[1].padStart(2, "0"), monIdx = parseInt(m[2], 10) - 1, yyyy = m[3];
+        const hh = m[4].padStart(2, "0"), mm = m[5].padStart(2, "0");
+        if (monIdx >= 0 && monIdx < 12) return `${dd}${hh}${mm}LT ${MONTHS[monIdx]} ${yyyy}`;
+      }
+      return "";
+    }
+
+    function parseStationCode(raw) {
+      const s = raw.trim().toUpperCase();
+      const numMatch = s.match(/^(\d+)/);
+      const num = numMatch ? numMatch[1] : "";
+      let detectedType = "";
+      if (s.includes("WX")) detectedType = "WX";
+      else if (s.includes("MET")) detectedType = "MET";
+      else if (s.includes("SAR")) detectedType = "SAR";
+      else if (s.includes("NAV")) detectedType = "NAV";
+      return { num, detectedType };
+    }
+
+    function syncTypeToPrefix() {
+      const t = els.msgType.value;
+      if (t === "WX") { els.zczcPrefix.value = "VE"; els.navChoiceBox.classList.remove("show"); }
+      else if (t === "MET") { els.zczcPrefix.value = "VB"; els.navChoiceBox.classList.remove("show"); }
+      else if (t === "SAR") { els.zczcPrefix.value = "VD"; els.navChoiceBox.classList.remove("show"); }
+      else if (t === "NAV") {
+        if (els.zczcPrefix.value !== "VL" && els.zczcPrefix.value !== "VA") els.zczcPrefix.value = "VL";
+        els.navChoiceBox.classList.add("show");
+      }
+      activePoolType = els.zczcPrefix.value;
+      renderPoolAndHistory();
+      renderOutput();
+    }
+
+    function onStationCodeChange() {
+      const parsed = parseStationCode(els.stationCode.value);
+      if (parsed.detectedType) {
+        els.msgType.value = parsed.detectedType;
+        syncTypeToPrefix();
+      } else {
+        renderOutput();
+      }
+    }
+
+    function renderOutput() {
+      updateFolderPreview();
+
+      const ntxBody = els.bodyText.value.replace(/\r\n/g, "\n");
+      const bmBody = els.bm02Text.value.replace(/\r\n/g, "\n");
+      els.wcNtxNoSpace.textContent = ntxBody.replace(/\s/g, "").length.toLocaleString("vi-VN");
+      els.wcNtxSpace.textContent = ntxBody.length.toLocaleString("vi-VN");
+      els.wcBm02NoSpace.textContent = bmBody.replace(/\s/g, "").length.toLocaleString("vi-VN");
+      els.wcBm02Space.textContent = bmBody.length.toLocaleString("vi-VN");
+      updateIndependentSelectionCounters();
+
+      const prefix = els.zczcPrefix.value;
+      els.prefixBadge.textContent = prefix;
+
+      const numVal = els.zczcNum.value.trim();
+      const dupRec = checkDuplicateZczc();
+      if (!dupRec) {
+        if (numVal) {
+          els.zczcNum.classList.remove("needs-input");
+          els.numBadge.className = "ok-tag";
+          els.numBadge.textContent = "Hợp lệ";
+        } else {
+          els.zczcNum.classList.add("needs-input");
+          els.numBadge.className = "req-tag";
+          els.numBadge.textContent = "Cần nhập";
+        }
+      }
+
+      els.bodyBadge.className = ntxBody.trim() ? "ok-tag" : "req-tag";
+      els.bodyBadge.textContent = ntxBody.trim() ? "Đã dán" : "Cần dán";
+      els.bm02Badge.className = bmBody.trim() ? "ok-tag" : "req-tag";
+      els.bm02Badge.textContent = bmBody.trim() ? "Đã dán" : "Chưa dán";
+
+      const line1 = `ZCZC ${prefix}${numVal || "__"}`;
+      const formattedTime = formatNavtexDateTime(els.receiveTime.value) || "[CHUA CO THOI GIAN NHAN]";
+      const parsed = parseStationCode(els.stationCode.value);
+      const line3 = `VUNGTAURADIO VT${els.msgType.value}${parsed.num || "[SO_BAN_TIN]"}`;
+      const bodySection = ntxBody.trim() || "<Noi dung can phat - Vui long dan noi dung file NTX-490>";
+
+      const fullText = `${line1}\n${formattedTime}\n${line3}\n\n${bodySection}\n\nNNNN`;
+      els.outputBox.value = fullText;
+      els.charCount.textContent = `${fullText.length.toLocaleString("vi-VN")} ký tự toàn bản tin`;
+    }
+
+    function parseOcrText(text) {
+      const timeMatch = text.match(/(\d{1,2}[:.]\d{2}(?:[:.]\d{2})?\s+\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})/);
+      if (timeMatch) els.receiveTime.value = timeMatch[1].replace(/\./g, ":");
+
+      const allCodes = [...text.matchAll(/(\d{2,6}\/\d{4}\/[A-Z0-9\-\.]+)/gi)].map(m => m[1]);
+      for (const code of allCodes) {
+        const up = code.toUpperCase();
+        if (/VIS/i.test(up)) {
+          els.sourceCode.value = code;
+        } else if (/HCMR|NTX|MET|WX|NAV|SAR/i.test(up)) {
+          els.stationCode.value = up;
+        }
+      }
+      if (!els.stationCode.value && allCodes[0]) els.stationCode.value = allCodes[0].toUpperCase();
+      if (!els.sourceCode.value && allCodes[1]) els.sourceCode.value = allCodes[1];
+
+      const sumMatch = text.match(/T[óo]m\s*t[ắa]t\s*b[ảa]n\s*tin[:\s]*([^\n\r]+)/i);
+      if (sumMatch && sumMatch[1]) els.msgSummary.value = sumMatch[1].trim();
+
+      onStationCodeChange();
+      renderOutput();
+    }
+
+    async function handleImageFile(file) {
+      if (!file || !file.type.startsWith("image/")) {
+        showToast("Vui lòng chọn tệp ảnh PNG hoặc JPG");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        els.imgPreview.src = e.target.result;
+        els.imgPreview.style.display = "block";
+        els.imgPlaceholder.style.display = "none";
+
+        if (typeof Tesseract === "undefined") {
+          setOcrStatus("Không tải được bộ quét OCR (đang ngoại tuyến). Bạn hãy nhìn ảnh và nhập tay thông tin.", true);
+          return;
+        }
+        setOcrStatus("Đang quét đọc chữ từ ảnh (OCR)... vui lòng chờ vài giây.");
+        try {
+          const result = await Tesseract.recognize(e.target.result, "eng+vie", {
+            logger: (m) => {
+              if (m.status === "recognizing text") {
+                setOcrStatus(`Đang nhận diện văn bản từ ảnh... ${Math.round((m.progress || 0) * 100)}%`);
+              }
+            }
+          });
+          parseOcrText((result && result.data && result.data.text) ? result.data.text : "");
+          setOcrStatus("Đã quét xong ảnh! Kiểm tra Mã bản tin nguồn để tạo thư mục trống và thực hiện kiểm tra nội dung 2 bước.");
+          showToast("Đã trích xuất dữ liệu từ ảnh");
+        } catch {
+          setOcrStatus("Không quét tự động được ảnh này. Bạn vui lòng nhìn ảnh và nhập tay thông tin.", true);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function exportNavtexTxt() {
+      const txt = els.outputBox.value;
+      const safeCode = sanitizeFolderName(els.stationCode.value);
+      const fname = safeCode ? `${safeCode}.txt` : "Ban_Tin_Navtex.txt";
+      const content = txt.replace(/\r?\n/g, "\r\n");
+
+      if (pad2(els.zczcNum.value)) registerCurrentNumber(true);
+
+      if (typeof window.showSaveFilePicker === "function") {
+        try {
+          const handle = await window.showSaveFilePicker({
+            suggestedName: fname,
+            types: [{ description: "Notepad Text (*.txt)", accept: { "text/plain": [".txt"] } }]
+          });
+          const writable = await handle.createWritable();
+          await writable.write(content);
+          await writable.close();
+          showToast(`Đã lưu file ${fname} vào thư mục đã chọn`);
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") { showToast("Đã hủy lưu file"); return; }
+        }
+      }
+      const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`Đã tải xuống ${fname}`);
+    }
+
+    // Bind events
+    els.imgInput.addEventListener("change", (e) => handleImageFile(e.target.files[0]));
+    els.dropzone.addEventListener("click", () => els.imgInput.click());
+    ["dragenter", "dragover"].forEach(evt => els.dropzone.addEventListener(evt, (e) => { e.preventDefault(); els.dropzone.classList.add("dragover"); }));
+    ["dragleave", "drop"].forEach(evt => els.dropzone.addEventListener(evt, (e) => { e.preventDefault(); els.dropzone.classList.remove("dragover"); }));
+    els.dropzone.addEventListener("drop", (e) => { if (e.dataTransfer && e.dataTransfer.files[0]) handleImageFile(e.dataTransfer.files[0]); });
+
+    document.addEventListener("paste", (e) => {
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type.startsWith("image/")) { const f = item.getAsFile(); if (f) handleImageFile(f); break; }
+      }
+    });
+
+    els.receiveTime.addEventListener("input", renderOutput);
+    els.stationCode.addEventListener("input", onStationCodeChange);
+    els.sourceCode.addEventListener("input", updateFolderPreview);
+    els.msgType.addEventListener("change", syncTypeToPrefix);
+    els.zczcPrefix.addEventListener("change", () => { activePoolType = els.zczcPrefix.value; renderPoolAndHistory(); renderOutput(); });
+    els.zczcNum.addEventListener("input", renderOutput);
+    els.bodyText.addEventListener("input", () => { renderOutput(); runStep2Checks(); });
+    els.bm02Text.addEventListener("input", renderOutput);
+
+    function updateIndependentSelectionCounters() {
+      const ntxSel = (els.bodyText.selectionEnd > els.bodyText.selectionStart)
+        ? els.bodyText.value.slice(els.bodyText.selectionStart, els.bodyText.selectionEnd)
+        : lastNtxSel;
+      const bmSel = (els.bm02Text.selectionEnd > els.bm02Text.selectionStart)
+        ? els.bm02Text.value.slice(els.bm02Text.selectionStart, els.bm02Text.selectionEnd)
+        : lastBm02Sel;
+
+      els.wcNtxSelNoSpace.textContent = ntxSel ? ntxSel.replace(/\s/g, "").length.toLocaleString("vi-VN") : "0";
+      els.wcNtxSelLbl.textContent = ntxSel
+        ? `Bôi đen (${ntxSel.replace(/\r\n/g, "\n").length} có cách)`
+        : "Bôi đen (không dấu cách)";
+
+      els.wcBm02SelNoSpace.textContent = bmSel ? bmSel.replace(/\s/g, "").length.toLocaleString("vi-VN") : "0";
+      els.wcBm02SelLbl.textContent = bmSel
+        ? `Bôi đen (${bmSel.replace(/\r\n/g, "\n").length} có cách)`
+        : "Bôi đen (không dấu cách)";
+    }
+
+    ["mouseup", "keyup", "select"].forEach(evt => {
+      els.bodyText.addEventListener(evt, () => {
+        if (els.bodyText.selectionEnd > els.bodyText.selectionStart) {
+          lastNtxSel = els.bodyText.value.slice(els.bodyText.selectionStart, els.bodyText.selectionEnd);
+        } else if (evt === "mouseup" || evt === "keyup") {
+          lastNtxSel = "";
+        }
+        updateIndependentSelectionCounters();
+      });
+      els.bm02Text.addEventListener(evt, () => {
+        if (els.bm02Text.selectionEnd > els.bm02Text.selectionStart) {
+          lastBm02Sel = els.bm02Text.value.slice(els.bm02Text.selectionStart, els.bm02Text.selectionEnd);
+        } else if (evt === "mouseup" || evt === "keyup") {
+          lastBm02Sel = "";
+        }
+        updateIndependentSelectionCounters();
+      });
+    });
+
+    document.getElementById("btnCreateSourceFolder").addEventListener("click", createEmptySourceFolder);
+    document.getElementById("btnCopyFolderName").addEventListener("click", async () => {
+      const name = sanitizeFolderName(els.sourceCode.value);
+      if (!name) { showToast("Chưa có Mã bản tin nguồn"); return; }
+      try { await navigator.clipboard.writeText(name); } catch {}
+      showToast(`Đã sao chép tên thư mục: ${name}`);
+    });
+
+    document.getElementById("btnCleanBm02Lines").addEventListener("click", () => {
+      if (!els.bm02Text.value.trim()) {
+        showToast("Chưa có nội dung BM02 để xóa cách dòng");
+        return;
+      }
+      // Chỉ xóa các dòng trống thừa (cách dòng) và khoảng trắng thừa, giữ nguyên xuống hàng từng đoạn!
+      els.bm02Text.value = els.bm02Text.value
+        .split(/\r?\n/)
+        .map(line => line.replace(/\s{2,}/g, " ").trim())
+        .filter(line => line.length > 0)
+        .join("\n");
+      lastBm02Sel = "";
+      updateIndependentSelectionCounters();
+      renderOutput();
+      runStep1Compare();
+      showToast("Đã xóa các dòng trống cách dòng (vẫn giữ xuống hàng từng đoạn)");
+    });
+
+    document.getElementById("btnStep1CountCompare").addEventListener("click", runStep1Compare);
+    document.getElementById("btnToggleExpandDiff").addEventListener("click", (e) => {
+      const panes = [els.hlNtxDiff, els.hlBm02Diff, els.step2HighlightPane];
+      const expanded = els.hlNtxDiff.classList.toggle("expanded");
+      els.hlBm02Diff.classList.toggle("expanded", expanded);
+      els.step2HighlightPane.classList.toggle("expanded", expanded);
+      e.currentTarget.textContent = expanded ? "Thu gọn khung đọc" : "Mở rộng khung đọc";
+    });
+    document.getElementById("btnStep2Check").addEventListener("click", runStep2Checks);
+    document.getElementById("btnFinishStep2").addEventListener("click", () => {
+      let cleaned = els.bodyText.value
+        .replace(/[’‘‛′]/g, "'")
+        .replace(/[“”″]/g, '"')
+        .replace(/;/g, ",")
+        .replace(/\s*[°º˚]\s*/g, " DO ")
+        .replace(/[&%<>]/g, "");
+      cleaned = removeVietnameseAccents(cleaned);
+      // Clean double spaces on each line while preserving line breaks
+      cleaned = cleaned
+        .split(/\r?\n/)
+        .map(line => line.replace(/ {2,}/g, " ").trimEnd())
+        .join("\n");
+      els.bodyText.value = cleaned;
+      renderOutput();
+      runStep2Checks();
+      showToast("Đã xử lý hoàn thiện: chuẩn hóa nháy đơn ', ; -> ,, độ -> DO, xóa &%<> và bỏ dấu TV");
+    });
+
+    document.getElementById("btnPickVL").addEventListener("click", () => { els.zczcPrefix.value = "VL"; activePoolType = "VL"; renderPoolAndHistory(); renderOutput(); });
+    document.getElementById("btnPickVA").addEventListener("click", () => { els.zczcPrefix.value = "VA"; activePoolType = "VA"; renderPoolAndHistory(); renderOutput(); });
+
+    document.getElementById("btnSuggestNext").addEventListener("click", () => {
+      const next = suggestNextFreeNumber(els.zczcPrefix.value);
+      if (next) { els.zczcNum.value = next; renderOutput(); showToast(`Gợi ý số trống tiếp theo: ${els.zczcPrefix.value}${next}`); }
+      else showToast(`Kho số ${els.zczcPrefix.value} (01-99) đã đầy, vui lòng giải phóng bớt!`);
+    });
+    document.getElementById("btnRegisterNum").addEventListener("click", () => registerCurrentNumber(false));
+    document.getElementById("btnReleaseInput").addEventListener("click", () => { releaseCodes(els.releaseInput.value); els.releaseInput.value = ""; });
+
+    els.poolTabs.addEventListener("click", (e) => {
+      const btn = e.target.closest(".pool-tab");
+      if (!btn) return;
+      activePoolType = btn.dataset.type;
+      renderPoolAndHistory();
+    });
+    els.poolGrid.addEventListener("click", (e) => {
+      const chip = e.target.closest(".num-chip");
+      if (!chip || chip.classList.contains("active-used")) return;
+      const num2 = chip.dataset.num;
+      {
+        els.zczcPrefix.value = activePoolType;
+        if (activePoolType === "VB") els.msgType.value = "MET";
+        else if (activePoolType === "VE") els.msgType.value = "WX";
+        else if (activePoolType === "VD") els.msgType.value = "SAR";
+        else els.msgType.value = "NAV";
+        els.zczcNum.value = num2;
+        renderOutput();
+        showToast(`Đã chọn số ${activePoolType}${num2}`);
+      }
+    });
+    els.histFilter.addEventListener("change", renderPoolAndHistory);
+    els.histTableBody.addEventListener("click", (e) => {
+      const btn = e.target.closest(".btn-rel-row");
+      if (btn) releaseCodes(btn.dataset.code);
+    });
+    document.getElementById("btnExportExcel").addEventListener("click", exportExcelStats);
+    document.getElementById("btnSyncNow").addEventListener("click", () => {
+      saveStorage();
+      syncFromSheet(false);
+      startAutoSync();
+    });
+
+    document.getElementById("btnClearHistory").addEventListener("click", async () => {
+      const url = getSheetUrl();
+      if (url) {
+        try {
+          await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ action: "clear" })
+          });
+        } catch {}
+      }
+      poolHistory = []; saveStorage(); renderPoolAndHistory(); checkDuplicateZczc(); showToast("Đã xóa toàn bộ lịch sử kho số");
+    });
+
+    document.getElementById("btnSample").addEventListener("click", () => {
+      els.receiveTime.value = "20:14:00 03/12/2026";
+      els.stationCode.value = "8786/2026/HCMR-MET-NTX";
+      els.sourceCode.value = "6161/2026/VIS-TTNH.TB.NB";
+      els.msgSummary.value = "TIN CANH BAO DONG, LOC XOAY VA GIO GIAT MANH TREN VUNG BIEN NAM QUAN";
+      els.zczcNum.value = suggestNextFreeNumber("VB") || "01";
+      els.bodyText.value = "TIN CANH BAO DONG, LOC XOAY & GIO GIAT > CAP 8 (< 50% TAM NHIN).";
+      els.bm02Text.value = "TIN CANH BAO DONG, LOC XOAY VA GIO GIAT TREN CAP 8.";
+      lastNtxSel = ""; lastBm02Sel = "";
+      onStationCodeChange();
+      runStep1Compare();
+      runStep2Checks();
+      showToast("Đã nạp ví dụ từ ảnh 8786/2026/HCMR-MET-NTX");
+    });
+
+    document.getElementById("btnReset").addEventListener("click", () => {
+      els.imgInput.value = "";
+      els.imgPreview.src = "";
+      els.imgPreview.style.display = "none";
+      els.imgPlaceholder.style.display = "block";
+      els.ocrStatus.className = "ocr-status";
+      els.receiveTime.value = "";
+      els.stationCode.value = "";
+      els.sourceCode.value = "";
+      els.msgSummary.value = "";
+      els.msgType.value = "MET";
+      els.zczcPrefix.value = "VB";
+      els.navChoiceBox.classList.remove("show");
+      els.zczcNum.value = "";
+      els.bodyText.value = "";
+      els.bm02Text.value = "";
+      lastNtxSel = ""; lastBm02Sel = "";
+      step1Passed = false; step2Passed = false;
+      els.step1Banner.className = "status-banner";
+      els.step1DiffGrid.classList.remove("show");
+      els.step2Banner.className = "status-banner";
+      els.btnFinishStep2.style.display = "none";
+      els.step2HighlightWrap.style.display = "none";
+      els.overallReadyBanner.className = "status-banner";
+      renderOutput();
+      showToast("Đã làm mới biểu mẫu");
+    });
+
+    async function copyFullNavtex() {
+      try { await navigator.clipboard.writeText(els.outputBox.value); }
+      catch { els.outputBox.select(); document.execCommand("copy"); }
+      showToast("Đã sao chép bản tin Navtex");
+    }
+
+    document.getElementById("btnCopy").addEventListener("click", copyFullNavtex);
+    document.getElementById("btnCopyCard3").addEventListener("click", copyFullNavtex);
+
+    document.getElementById("btnDownload").addEventListener("click", exportNavtexTxt);
+    document.getElementById("btnExportFile").addEventListener("click", exportNavtexTxt);
+
+    loadStorage();
+    renderPoolAndHistory();
+    renderOutput();
+    if (getSheetUrl()) {
+      syncFromSheet(true);
+      startAutoSync();
+    }
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>

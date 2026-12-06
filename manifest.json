@@ -1,7 +1,7 @@
 {
   "name": "Tạo bản tin phát Navtex & Kiểm tra 2 bước - VTR",
   "short_name": "Navtex VTR",
-  "description": "Công cụ tạo bản tin phát Navtex, kiểm tra 2 bước và quản lý kho số VE, VA, VL, VB, VD.",
+  "description": "Công cụ tạo bản tin phát Navtex, quản lý kho số VE, VA, VL, VB, VD.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -9,7 +9,7 @@
   "theme_color": "#1d4ed8",
   "icons": [
     {
-      "src": "icon-512.png",
+      "src": "logo.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
